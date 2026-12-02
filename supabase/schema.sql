@@ -481,13 +481,13 @@ begin
   perform dr_assert_admin(p_token);
   return coalesce((
     select jsonb_agg(jsonb_build_object(
-      'code', f.code, 'family_name', f.family_name, 'room_no', f.room_no,
+      'code', f.code, 'family_name', f.family_name,
       'stay_place_name', f.stay_place_name, 'stay_map_link', f.stay_map_link,
       'stay_coordinator_name', f.stay_coordinator_name, 'stay_coordinator_phone', f.stay_coordinator_phone,
       'stay_coordinator_name2', f.stay_coordinator_name2, 'stay_coordinator_phone2', f.stay_coordinator_phone2,
       'members', coalesce((
         select jsonb_agg(jsonb_build_object(
-          'id', m.id, 'name', m.name, 'room_no', m.room_no, 'sort_order', m.sort_order,
+          'id', m.id, 'name', m.name, 'room_no', m.room_no, 'sort_order', m.sort_order, 'member_no', m.member_no,
           'member_code', f.code || '/' || m.member_no, 'remarks', m.remarks,
           'attending_status', m.attending_status
         ) order by m.sort_order, m.name)
@@ -516,44 +516,28 @@ begin
   perform dr_assert_admin(p_token);
   return coalesce((
     select jsonb_agg(jsonb_build_object(
-      'id', row_id,
-      'name', row_name,
-      'room_no', row_room_no,
-      'member_code', row_member_code,
-      'family_code', row_family_code,
-      'family_name', row_family_name,
-      'remarks', row_remarks,
-      'attending_status', row_attending_status,
-      'is_head', row_is_head,
-      'travel', row_travel
-    ) order by row_family_name, row_is_head desc, row_sort_order, row_name)
-    from (
-      select
-        f.code as row_family_code, true as row_is_head, null::uuid as row_id,
-        f.family_name as row_name, f.room_no as row_room_no, f.code as row_member_code,
-        f.family_name as row_family_name, null::text as row_remarks, null::text as row_attending_status,
-        -1 as row_sort_order, null::jsonb as row_travel
-      from dr_families f
-      union all
-      select
-        m.family_code as row_family_code, false as row_is_head, m.id as row_id,
-        m.name as row_name, m.room_no as row_room_no, m.family_code || '/' || m.member_no as row_member_code,
-        f.family_name as row_family_name, m.remarks as row_remarks, m.attending_status as row_attending_status,
-        m.sort_order as row_sort_order,
-        (
-          select jsonb_build_object(
-            'arrival_date', t.arrival_date, 'arrival_time', t.arrival_time,
-            'arrival_mode', t.arrival_mode, 'arrival_number', t.arrival_number,
-            'arrival_vehicle_no', t.arrival_vehicle_no, 'arrival_driver_contact', t.arrival_driver_contact,
-            'departure_date', t.departure_date, 'departure_time', t.departure_time,
-            'departure_mode', t.departure_mode, 'departure_number', t.departure_number,
-            'departure_vehicle_no', t.departure_vehicle_no, 'departure_driver_contact', t.departure_driver_contact,
-            'notes', t.notes
-          ) from dr_travel_details t where t.member_id = m.id
-        ) as row_travel
-      from dr_members m
-      join dr_families f on f.code = m.family_code
-    ) rows
+      'id', m.id,
+      'name', m.name,
+      'room_no', m.room_no,
+      'member_code', m.family_code || '/' || m.member_no,
+      'family_code', m.family_code,
+      'family_name', f.family_name,
+      'remarks', m.remarks,
+      'attending_status', m.attending_status,
+      'travel', (
+        select jsonb_build_object(
+          'arrival_date', t.arrival_date, 'arrival_time', t.arrival_time,
+          'arrival_mode', t.arrival_mode, 'arrival_number', t.arrival_number,
+          'arrival_vehicle_no', t.arrival_vehicle_no, 'arrival_driver_contact', t.arrival_driver_contact,
+          'departure_date', t.departure_date, 'departure_time', t.departure_time,
+          'departure_mode', t.departure_mode, 'departure_number', t.departure_number,
+          'departure_vehicle_no', t.departure_vehicle_no, 'departure_driver_contact', t.departure_driver_contact,
+          'notes', t.notes
+        ) from dr_travel_details t where t.member_id = m.id
+      )
+    ) order by f.family_name, m.sort_order, m.name)
+    from dr_members m
+    join dr_families f on f.code = m.family_code
   ), '[]'::jsonb);
 end;
 $$;
@@ -573,6 +557,8 @@ declare
 begin
   perform dr_assert_admin(p_token);
   insert into dr_families (code, family_name) values (v_code, p_family_name);
+  -- head of family is always member_no 1, same shape/fields as any other member
+  insert into dr_members (family_code, name, sort_order, member_no) values (v_code, p_family_name, -1, 1);
   foreach v_name in array p_member_names loop
     if trim(v_name) <> '' then
       v_i := v_i + 1;
@@ -711,6 +697,9 @@ set search_path = public
 as $$
 begin
   perform dr_assert_admin(p_token);
+  if exists (select 1 from dr_members where id = p_member_id and member_no = 1) then
+    raise exception 'Cannot remove the head of family. Use Edit on the family instead.';
+  end if;
   delete from dr_members where id = p_member_id;
 end;
 $$;
@@ -730,20 +719,6 @@ end;
 $$;
 revoke all on function dr_admin_set_room(uuid, uuid, text) from public;
 grant execute on function dr_admin_set_room(uuid, uuid, text) to anon, authenticated;
-
-create or replace function dr_admin_set_family_room(p_token uuid, p_code text, p_room_no text)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  perform dr_assert_admin(p_token);
-  update dr_families set room_no = p_room_no where code = p_code;
-end;
-$$;
-revoke all on function dr_admin_set_family_room(uuid, text, text) from public;
-grant execute on function dr_admin_set_family_room(uuid, text, text) to anon, authenticated;
 
 create or replace function dr_admin_rename_family(p_token uuid, p_code text, p_family_name text)
 returns void
