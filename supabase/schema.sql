@@ -493,7 +493,7 @@ begin
         ) order by m.sort_order, m.name)
         from dr_members m where m.family_code = f.code
       ), '[]'::jsonb)
-    ) order by f.created_at desc)
+    ) order by lower(f.family_name) asc)
     from dr_families f
   ), '[]'::jsonb);
 end;
