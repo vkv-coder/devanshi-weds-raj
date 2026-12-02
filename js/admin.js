@@ -177,13 +177,6 @@ function renderFamiliesList() {
       </div>
       <div id="family-body-${f.code}" style="display:${expanded ? 'block' : 'none'};">
         <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
-          <div class="form-hint" style="margin-bottom:4px;">🛏️ Room (head of family)</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <input type="text" placeholder="Room no." value="${escapeHtml(f.room_no || '')}" style="width:140px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;" id="family-room-${f.code}">
-            <button class="btn-secondary btn-sm" onclick="saveFamilyRoom('${f.code}')">Save Room</button>
-          </div>
-        </div>
-        <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
           <div class="form-hint" style="margin-bottom:4px;">🏨 Stay (hotel/accommodation)</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <input type="text" placeholder="Stay place name" value="${escapeHtml(f.stay_place_name || '')}" style="flex:1;min-width:140px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;" id="stay-name-${f.code}">
@@ -202,7 +195,7 @@ function renderFamiliesList() {
         ${(f.members || []).map(m => `
           <div style="margin-top:8px;">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span style="min-width:150px;">${escapeHtml(m.name)} <span class="form-hint">(${escapeHtml(m.member_code)})</span></span>
+              <span style="min-width:150px;">${escapeHtml(m.name)} <span class="form-hint">(${escapeHtml(m.member_code)}${m.member_no === 1 ? ' · Head' : ''})</span></span>
               <button class="btn-secondary btn-sm" onclick="renameMemberPrompt('${m.id}', '${escapeHtml(m.name).replace(/'/g, "\\'")}')">✏️ Edit Name</button>
               ${attendingBadge(m.attending_status)}
               <select onchange="saveAttending('${m.id}', this.value)" style="padding:6px 8px;border:1px solid var(--border);border-radius:6px;">
@@ -212,7 +205,7 @@ function renderFamiliesList() {
               </select>
               <input type="text" placeholder="Room no." value="${escapeHtml(m.room_no || '')}" style="width:110px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;" id="room-${m.id}">
               <button class="btn-secondary btn-sm" onclick="saveRoom('${m.id}')">Save Room</button>
-              <button class="btn-danger btn-sm" onclick="deleteMember('${m.id}','${f.code}')">Remove</button>
+              ${m.member_no === 1 ? '' : `<button class="btn-danger btn-sm" onclick="deleteMember('${m.id}','${f.code}')">Remove</button>`}
             </div>
             ${m.remarks ? `<div class="form-hint" style="margin-top:2px;">📝 ${escapeHtml(m.remarks)}</div>` : ''}
           </div>
@@ -319,13 +312,6 @@ async function saveRoom(memberId) {
   showToast('✅ Room saved');
 }
 
-async function saveFamilyRoom(code) {
-  const val = document.getElementById(`family-room-${code}`).value.trim();
-  const { error } = await db.rpc('dr_admin_set_family_room', { p_token: adminToken(), p_code: code, p_room_no: val });
-  if (error) { showToast(error.message, 'error'); return; }
-  showToast('✅ Room saved');
-}
-
 function attendingBadge(status) {
   if (status === 'attending') return `<span class="room-badge" style="background:#DCEFDC;">✅ Attending</span>`;
   if (status === 'not_attending') return `<span class="room-badge" style="background:#F3DCDC;">🚫 Not Attending</span>`;
@@ -394,7 +380,7 @@ function renderRoomGroups() {
     );
   }
   if (_roomsAttendingFilter !== 'all') {
-    members = members.filter(m => !m.is_head && (m.attending_status || 'pending') === _roomsAttendingFilter);
+    members = members.filter(m => (m.attending_status || 'pending') === _roomsAttendingFilter);
   }
   _currentRoomMembers = members;
   if (members.length === 0) {
@@ -424,7 +410,7 @@ function exportRoomsCSV() {
   const headers = ['Room No', 'Name', 'Member Code', 'Family', 'Attending', 'Remarks'];
   const lines = [headers.map(csvEscape).join(',')];
   for (const m of sorted) {
-    const status = m.is_head ? 'Head' : (m.attending_status === 'attending' ? 'Attending' : m.attending_status === 'not_attending' ? 'Not Attending' : 'Pending');
+    const status = m.attending_status === 'attending' ? 'Attending' : m.attending_status === 'not_attending' ? 'Not Attending' : 'Pending';
     lines.push([m.room_no || 'Unassigned', m.name, m.member_code, m.family_name, status, m.remarks || ''].map(csvEscape).join(','));
   }
   const csvContent = '﻿' + lines.join('\r\n');
@@ -445,7 +431,7 @@ function renderRoomGroup(title, members) {
       <div class="member-name">${escapeHtml(title)}</div>
       ${members.map(m => `
         <div style="margin-top:6px;">
-          <div class="form-hint" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${escapeHtml(m.name)} (${escapeHtml(m.member_code)}) - ${escapeHtml(m.family_name)}${m.remarks ? ' · 📝 ' + escapeHtml(m.remarks) : ''} ${m.is_head ? '<span class="room-badge">👤 Head</span>' : attendingBadge(m.attending_status)}</div>
+          <div class="form-hint" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${escapeHtml(m.name)} (${escapeHtml(m.member_code)}) - ${escapeHtml(m.family_name)}${m.remarks ? ' · 📝 ' + escapeHtml(m.remarks) : ''} ${attendingBadge(m.attending_status)}</div>
           ${m.travel ? `<div class="form-hint" style="color:var(--text-light);">${compactTravelLine(m.travel)}</div>` : ''}
         </div>
       `).join('')}
