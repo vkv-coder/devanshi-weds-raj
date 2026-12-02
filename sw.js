@@ -1,4 +1,4 @@
-const CACHE_NAME = 'devanshi-raj-v14';
+const CACHE_NAME = 'devanshi-raj-v15';
 const SHELL_FILES = [
   '/index.html',
   '/admin.html',
