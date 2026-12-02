@@ -576,7 +576,7 @@ begin
   foreach v_name in array p_member_names loop
     if trim(v_name) <> '' then
       v_i := v_i + 1;
-      insert into dr_members (family_code, name, sort_order, member_no) values (v_code, trim(v_name), v_i - 1, v_i);
+      insert into dr_members (family_code, name, sort_order, member_no) values (v_code, trim(v_name), v_i - 1, v_i + 1);
     end if;
   end loop;
 end;
@@ -611,7 +611,7 @@ declare
   v_next_member_no int;
 begin
   perform dr_assert_admin(p_token);
-  select coalesce(max(sort_order) + 1, 0), coalesce(max(member_no) + 1, 1)
+  select coalesce(max(sort_order) + 1, 0), coalesce(max(member_no) + 1, 2)
     into v_next_sort, v_next_member_no
     from dr_members where family_code = v_code;
   insert into dr_members (family_code, name, sort_order, member_no) values (v_code, trim(p_name), v_next_sort, v_next_member_no)
@@ -645,7 +645,7 @@ begin
   if v_name = '' then
     raise exception 'Name is required.';
   end if;
-  select coalesce(max(sort_order) + 1, 0), coalesce(max(member_no) + 1, 1)
+  select coalesce(max(sort_order) + 1, 0), coalesce(max(member_no) + 1, 2)
     into v_next_sort, v_next_member_no
     from dr_members where family_code = v_code;
   insert into dr_members (family_code, name, sort_order, member_no)
