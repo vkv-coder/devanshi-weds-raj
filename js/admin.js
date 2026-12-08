@@ -152,6 +152,15 @@ function toggleFamilyExpand(code) {
   if (caret) caret.textContent = _expandedFamilies.has(code) ? '▾' : '▸';
 }
 
+function familyHighlightPriority(f) {
+  const attendingMembers = (f.members || []).filter(m => m.attending_status === 'attending');
+  const needsRoom = attendingMembers.some(m => !m.room_no);
+  const roomDone = attendingMembers.length > 0 && !needsRoom;
+  if (roomDone) return 0; // green - room allotment complete
+  if (needsRoom) return 1; // yellow - room allotment pending
+  return 2; // nobody marked attending yet
+}
+
 function renderFamiliesList() {
   const listEl = document.getElementById('families-list');
   if (!listEl) return;
@@ -163,13 +172,12 @@ function renderFamiliesList() {
       f.code.toLowerCase().startsWith(query)
     );
   }
+  families = families.slice().sort((a, b) => familyHighlightPriority(a) - familyHighlightPriority(b));
   if (families.length === 0) { listEl.innerHTML = `<div class="empty-state"><p>${adminFamilies.length === 0 ? 'No families added yet.' : 'No matching families.'}</p></div>`; return; }
   listEl.innerHTML = families.map(f => {
     const expanded = _expandedFamilies.has(f.code);
-    const attendingMembers = (f.members || []).filter(m => m.attending_status === 'attending');
-    const familyNeedsRoom = attendingMembers.some(m => !m.room_no);
-    const familyRoomDone = attendingMembers.length > 0 && !familyNeedsRoom;
-    const headerBg = familyNeedsRoom ? '#FFF3CD' : (familyRoomDone ? '#DCEFDC' : 'transparent');
+    const priority = familyHighlightPriority(f);
+    const headerBg = priority === 1 ? '#FFF3CD' : (priority === 0 ? '#DCEFDC' : 'transparent');
     return `
     <div class="member-row">
       <div class="section-header" style="cursor:pointer;padding:6px;border-radius:6px;background:${headerBg};" onclick="toggleFamilyExpand('${f.code}')">
