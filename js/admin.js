@@ -192,8 +192,12 @@ function renderFamiliesList() {
             <button class="btn-secondary btn-sm" onclick="saveFamilyStay('${f.code}')">Save Stay</button>
           </div>
         </div>
-        ${(f.members || []).map(m => `
-          <div style="margin-top:8px;">
+        ${(f.members || []).map(m => {
+          const needsRoom = m.attending_status === 'attending' && !m.room_no;
+          const roomDone = m.attending_status === 'attending' && m.room_no;
+          const rowBg = needsRoom ? '#FFF3CD' : (roomDone ? '#DCEFDC' : 'transparent');
+          return `
+          <div style="margin-top:8px;padding:6px;border-radius:6px;background:${rowBg};">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span style="min-width:150px;">${escapeHtml(m.name)} <span class="form-hint">(${escapeHtml(m.member_code)}${m.member_no === 1 ? ' · Head' : ''})</span></span>
               <button class="btn-secondary btn-sm" onclick="renameMemberPrompt('${m.id}', '${escapeHtml(m.name).replace(/'/g, "\\'")}')">✏️ Edit Name</button>
@@ -209,7 +213,8 @@ function renderFamiliesList() {
             </div>
             ${m.remarks ? `<div class="form-hint" style="margin-top:2px;">📝 ${escapeHtml(m.remarks)}</div>` : ''}
           </div>
-        `).join('')}
+        `;
+        }).join('')}
         <div style="margin-top:10px;">
           <button class="btn-secondary btn-sm" onclick="addMemberPrompt('${f.code}')">+ Add Member</button>
         </div>
@@ -429,12 +434,17 @@ function renderRoomGroup(title, members) {
   return `
     <div class="member-row">
       <div class="member-name">${escapeHtml(title)}</div>
-      ${members.map(m => `
-        <div style="margin-top:6px;">
+      ${members.map(m => {
+        const needsRoom = m.attending_status === 'attending' && !m.room_no;
+        const roomDone = m.attending_status === 'attending' && m.room_no;
+        const rowBg = needsRoom ? '#FFF3CD' : (roomDone ? '#DCEFDC' : 'transparent');
+        return `
+        <div style="margin-top:6px;padding:4px 6px;border-radius:6px;background:${rowBg};">
           <div class="form-hint" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${escapeHtml(m.name)} (${escapeHtml(m.member_code)}) - ${escapeHtml(m.family_name)}${m.remarks ? ' · 📝 ' + escapeHtml(m.remarks) : ''} ${attendingBadge(m.attending_status)}</div>
           ${m.travel ? `<div class="form-hint" style="color:var(--text-light);">${compactTravelLine(m.travel)}</div>` : ''}
         </div>
-      `).join('')}
+      `;
+      }).join('')}
     </div>
   `;
 }
