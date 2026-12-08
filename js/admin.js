@@ -166,9 +166,13 @@ function renderFamiliesList() {
   if (families.length === 0) { listEl.innerHTML = `<div class="empty-state"><p>${adminFamilies.length === 0 ? 'No families added yet.' : 'No matching families.'}</p></div>`; return; }
   listEl.innerHTML = families.map(f => {
     const expanded = _expandedFamilies.has(f.code);
+    const attendingMembers = (f.members || []).filter(m => m.attending_status === 'attending');
+    const familyNeedsRoom = attendingMembers.some(m => !m.room_no);
+    const familyRoomDone = attendingMembers.length > 0 && !familyNeedsRoom;
+    const headerBg = familyNeedsRoom ? '#FFF3CD' : (familyRoomDone ? '#DCEFDC' : 'transparent');
     return `
     <div class="member-row">
-      <div class="section-header" style="cursor:pointer;" onclick="toggleFamilyExpand('${f.code}')">
+      <div class="section-header" style="cursor:pointer;padding:6px;border-radius:6px;background:${headerBg};" onclick="toggleFamilyExpand('${f.code}')">
         <div class="member-name"><span id="family-caret-${f.code}">${expanded ? '▾' : '▸'}</span> ${escapeHtml(f.family_name)} <span class="form-hint">(${escapeHtml(f.code)})</span></div>
         <div style="display:flex;gap:6px;">
           <button class="btn-secondary btn-sm" onclick="event.stopPropagation(); renameFamilyPrompt('${f.code}', '${escapeHtml(f.family_name).replace(/'/g, "\\'")}')">Edit</button>
